@@ -22,6 +22,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Cache the NLTK data
+        uses: actions/cache@v4
+        with:
+          path: ~/nltk_data
+          key: nltk-data-wordnet
+
       - name: Scrape the UCPD Site
         env:
           CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}

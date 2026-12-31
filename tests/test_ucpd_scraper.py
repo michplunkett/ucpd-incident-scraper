@@ -4,6 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from incident_scraper.scraper.ucpd_scraper import UCPDScraper
 
@@ -47,6 +48,33 @@ def test_empty_page_raises_an_error_naming_the_status_and_url(
 
     assert f"HTTP {status_code}" in str(error.value)
     assert url in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [requests.ConnectTimeout, requests.ReadTimeout, requests.ConnectionError],
+)
+def test_temporary_network_errors_are_retried(monkeypatch, sleeps, error):
+    page = (
+        b"<table><thead><tr><th>Incident</th></tr></thead><tbody></tbody>"
+        b'</table><span class="page-link">1 / 1</span>'
+    )
+    timeouts = []
+
+    def get(url, headers, timeout):
+        timeouts.append(timeout)
+        if len(timeouts) == 1:
+            raise error("unreachable")
+        return SimpleNamespace(status_code=200, content=page)
+
+    monkeypatch.setattr(
+        "incident_scraper.scraper.ucpd_scraper.requests.get", get
+    )
+
+    result = UCPDScraper(request_delay=0)._get_table(f"{BASE}?offset=0")
+
+    assert result == ({}, True)
+    assert timeouts == [UCPDScraper.REQUEST_TIMEOUT_SECONDS] * 2
 
 
 def test_only_decodable_encodings_are_requested():

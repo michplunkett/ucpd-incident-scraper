@@ -1,5 +1,6 @@
 import logging
 import re
+from functools import cache
 
 import nltk
 from textblob import Word
@@ -11,13 +12,33 @@ from incident_scraper.utils.incident_types import (
     merge_split_types,
     normalize_separators,
 )
+from incident_scraper.utils.retry import retry
 
-nltk.download("wordnet")
+
+def _download_wordnet() -> None:
+    # nltk reports a failed download by returning False instead of raising.
+    if not nltk.download("wordnet"):
+        raise RuntimeError("nltk could not download the WordNet corpus.")
+
+
+@cache
+def ensure_wordnet() -> None:
+    """Download the WordNet corpus, unless it is already installed."""
+    try:
+        # The trailing slash lets nltk also look inside wordnet.zip.
+        nltk.data.find("corpora/wordnet/")
+    except LookupError:
+        retry(
+            _download_wordnet,
+            retry_on=RuntimeError,
+            description="The WordNet download",
+        )
 
 
 class Lemmatizer:
     @staticmethod
     def process(incident: str) -> str:
+        ensure_wordnet()
         incident = (
             incident.replace("\\", "/")
             .replace(" (", " / ")
