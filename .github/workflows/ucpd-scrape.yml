@@ -1,4 +1,6 @@
 name: UCPD-Scrape
+permissions:
+  contents: read
 on:
   schedule:
     - cron: "0 16 * * 1-6"
@@ -9,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.14'
           cache: 'pip'
@@ -21,6 +23,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Cache the NLTK data
+        uses: actions/cache@v6
+        with:
+          path: ~/nltk_data
+          key: nltk-data-wordnet
 
       - name: Scrape the UCPD Site
         env:

@@ -10,6 +10,7 @@ from lxml import etree, html
 from incident_scraper.scraper.headers import Headers
 from incident_scraper.utils.constants import TIMEZONE_CHICAGO
 from incident_scraper.utils.functions import chicago_midnight_epoch
+from incident_scraper.utils.retry import retry
 
 
 class UCPDScraper:
@@ -21,6 +22,7 @@ class UCPDScraper:
         "https://incidentreports.uchicago.edu/incidentReportArchive.php"
     )
     FIRST_INCIDENT_DAY = date(2011, 1, 1)
+    REQUEST_TIMEOUT_SECONDS = 30
 
     def __init__(self, request_delay=0.15):
         self._request_delay = request_delay
@@ -85,7 +87,15 @@ class UCPDScraper:
         self._headers["User-Agent"] = (
             self._user_agent_rotator.get_random_header()
         )
-        r = requests.get(url, headers=self._headers)
+        r = retry(
+            lambda: requests.get(
+                url,
+                headers=self._headers,
+                timeout=self.REQUEST_TIMEOUT_SECONDS,
+            ),
+            retry_on=(requests.ConnectionError, requests.Timeout),
+            description=f"The request for {url}",
+        )
         if not r.content.strip():
             raise RuntimeError(
                 f"The UCPD site returned an empty page (HTTP {r.status_code}) "
