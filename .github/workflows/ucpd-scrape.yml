@@ -1,4 +1,6 @@
 name: UCPD-Scrape
+permissions:
+  contents: read
 on:
   schedule:
     - cron: "0 16 * * 1-6"
@@ -23,7 +25,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Cache the NLTK data
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/nltk_data
           key: nltk-data-wordnet
